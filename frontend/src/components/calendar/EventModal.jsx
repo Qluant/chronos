@@ -1,0 +1,526 @@
+import React, { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { CheckCircle2, Edit3, Trash2 } from 'lucide-react';
+import Modal from '../common/Modal';
+import FormInput from '../common/FormInput';
+import { createEvent, deleteEvent, updateEvent } from '../../store/slices/eventSlice';
+import { closeEventModal, openEditModal, showToast } from '../../store/slices/uiSlice';
+import { formatDateTimeLocal, formatTime } from '../../utils/dateUtils';
+
+const COLOR_PRESETS = ['#2563eb', '#10b981', '#8b5cf6', '#ef4444', '#f59e0b', '#ec4899'];
+
+const buildInitialForm = (mode, initialDate, event, defaultCalendarId) => {
+  if ((mode === 'edit' || mode === 'view') && event) {
+    return {
+      title: event.title || '',
+      description: event.description || '',
+      calendarId: event.calendarId?._id || event.calendarId || defaultCalendarId || '',
+      type: event.type || 'arrangement',
+      startDate: formatDateTimeLocal(event.startDate),
+      endDate: formatDateTimeLocal(event.endDate || event.startDate),
+      allDay: Boolean(event.allDay),
+      color: event.color || '#2563eb',
+      location: event.location || '',
+      status: event.status || 'pending',
+      priority: event.priority || 'medium',
+      remindMinutesBefore: event.remindMinutesBefore ?? 15,
+      attendeesText: (event.attendees || []).map((item) => item.email).join(', ')
+    };
+  }
+
+  const start = initialDate ? new Date(initialDate) : new Date();
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  return {
+    title: '',
+    description: '',
+    calendarId: defaultCalendarId || '',
+    type: 'arrangement',
+    startDate: formatDateTimeLocal(start),
+    endDate: formatDateTimeLocal(end),
+    allDay: false,
+    color: '#2563eb',
+    location: '',
+    status: 'pending',
+    priority: 'medium',
+    remindMinutesBefore: 15,
+    attendeesText: ''
+  };
+};
+
+function EventModalBody({ mode, initialDate, event, writableCalendars, calendars, user, onClose }) {
+  const dispatch = useDispatch();
+  const defaultCalendarId = writableCalendars[0]?._id || '';
+  const [form, setForm] = useState(() => buildInitialForm(mode, initialDate, event, defaultCalendarId));
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleStartChange = (value) => {
+    const nextStart = new Date(value);
+    if (form.type === 'arrangement' && !Number.isNaN(nextStart.getTime())) {
+      const nextEnd = new Date(nextStart.getTime() + 60 * 60 * 1000);
+      setForm((prev) => ({
+        ...prev,
+        startDate: value,
+        endDate: formatDateTimeLocal(nextEnd)
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, startDate: value }));
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (!form.title.trim()) {
+      setFormError('Event title is required');
+      return;
+    }
+
+    const startObj = new Date(form.startDate);
+    const endObj = form.type === 'arrangement' ? new Date(form.endDate) : startObj;
+    if (Number.isNaN(startObj.getTime())) {
+      setFormError('Please provide a valid start date');
+      return;
+    }
+    if (form.type === 'arrangement' && (Number.isNaN(endObj.getTime()) || endObj < startObj)) {
+      setFormError('End time must be after start time');
+      return;
+    }
+
+    const attendees = form.attendeesText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      calendarId: form.calendarId || defaultCalendarId,
+      type: form.type,
+      startDate: startObj.toISOString(),
+      endDate: endObj.toISOString(),
+      allDay: form.allDay,
+      color: form.color,
+      location: form.location.trim(),
+      status: form.status,
+      priority: form.priority,
+      remindMinutesBefore: Number(form.remindMinutesBefore) || 0,
+      attendees
+    };
+
+    setSubmitting(true);
+    if (mode === 'edit' && event) {
+      const res = await dispatch(updateEvent({ id: event._id, updates: payload }));
+      setSubmitting(false);
+      if (updateEvent.fulfilled.match(res)) {
+        dispatch(showToast({ type: 'success', message: 'Event updated' }));
+        onClose();
+      } else {
+        setFormError(res.payload || 'Failed to update event');
+      }
+    } else {
+      const res = await dispatch(createEvent(payload));
+      setSubmitting(false);
+      if (createEvent.fulfilled.match(res)) {
+        dispatch(showToast({ type: 'success', message: 'Event created' }));
+        onClose();
+      } else {
+        setFormError(res.payload || 'Failed to create event');
+      }
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!event?._id) {
+      return;
+    }
+    const res = await dispatch(deleteEvent(event._id));
+    if (deleteEvent.fulfilled.match(res)) {
+      dispatch(showToast({ type: 'success', message: 'Event deleted' }));
+      onClose();
+    } else {
+      dispatch(showToast({ type: 'error', message: res.payload || 'Unable to delete event' }));
+    }
+  };
+
+  const handleToggleTaskStatus = async () => {
+    if (!event?._id) {
+      return;
+    }
+    const nextStatus = event.status === 'completed' ? 'pending' : 'completed';
+    const res = await dispatch(updateEvent({ id: event._id, updates: { status: nextStatus } }));
+    if (updateEvent.fulfilled.match(res)) {
+      dispatch(showToast({ type: 'success', message: `Task marked as ${nextStatus}` }));
+    }
+  };
+
+  const canModifyEvent = () => {
+    if (!event || event.isHoliday) {
+      return false;
+    }
+    const parentCal = calendars.find(
+      (c) => String(c._id) === String(event.calendarId?._id || event.calendarId)
+    );
+    if (!parentCal) {
+      return false;
+    }
+    if (String(parentCal.owner?._id || parentCal.owner) === String(user?.id)) {
+      return true;
+    }
+    const share = (parentCal.sharedWith || []).find(
+      (entry) => String(entry.user?._id || entry.user) === String(user?.id)
+    );
+    return share && share.role === 'editor';
+  };
+
+  const canDeleteEvent = () => {
+    if (!canModifyEvent()) {
+      return false;
+    }
+    const parentCal = calendars.find(
+      (c) => String(c._id) === String(event.calendarId?._id || event.calendarId)
+    );
+    const isCalOwner = String(parentCal?.owner?._id || parentCal?.owner) === String(user?.id);
+    const isCreator = String(event?.creatorId?._id || event?.creatorId) === String(user?.id);
+    return isCalOwner || isCreator;
+  };
+
+  if (mode === 'view' && event) {
+    return (
+      <div>
+        <div className="detail-row">
+          <span className="detail-label">Title</span>
+          <strong style={{ fontSize: 16 }}>{event.title}</strong>
+        </div>
+
+        <div className="detail-row">
+          <span className="detail-label">Category</span>
+          <span style={{ textTransform: 'capitalize' }}>{event.type}</span>
+        </div>
+
+        <div className="detail-row">
+          <span className="detail-label">Schedule</span>
+          <span>
+            {event.isHoliday || event.allDay
+              ? new Date(event.startDate).toLocaleDateString()
+              : `${new Date(event.startDate).toLocaleDateString()} · ${formatTime(event.startDate)} - ${formatTime(event.endDate)}`}
+          </span>
+        </div>
+
+        {event.calendarId?.name ? (
+          <div className="detail-row">
+            <span className="detail-label">Calendar</span>
+            <span>{event.calendarId.name}</span>
+          </div>
+        ) : null}
+
+        {event.location ? (
+          <div className="detail-row">
+            <span className="detail-label">Location</span>
+            <span>{event.location}</span>
+          </div>
+        ) : null}
+
+        {event.type === 'task' ? (
+          <div className="detail-row">
+            <span className="detail-label">Task Status &amp; Priority</span>
+            <span style={{ textTransform: 'capitalize' }}>
+              {event.status} · {event.priority} priority
+            </span>
+          </div>
+        ) : null}
+
+        {event.type === 'reminder' ? (
+          <div className="detail-row">
+            <span className="detail-label">Alert</span>
+            <span>{event.remindMinutesBefore || 0} minutes before</span>
+          </div>
+        ) : null}
+
+        {event.description ? (
+          <div className="detail-row">
+            <span className="detail-label">Description</span>
+            <span>{event.description}</span>
+          </div>
+        ) : null}
+
+        {event.attendees && event.attendees.length > 0 ? (
+          <div className="detail-row">
+            <span className="detail-label">Invited Guests</span>
+            <span>{event.attendees.map((item) => item.email).join(', ')}</span>
+          </div>
+        ) : null}
+
+        {!event.isHoliday ? (
+          <div className="detail-actions">
+            {event.type === 'task' && canModifyEvent() ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleToggleTaskStatus}
+              >
+                <CheckCircle2 size={15} />
+                {event.status === 'completed' ? 'Mark Pending' : 'Mark Complete'}
+              </button>
+            ) : null}
+            {canModifyEvent() ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => dispatch(openEditModal(event))}
+              >
+                <Edit3 size={15} />
+                Edit
+              </button>
+            ) : null}
+            {canDeleteEvent() ? (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={handleDelete}
+              >
+                <Trash2 size={15} />
+                Delete
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      {formError ? (
+        <div className="alert alert-error" role="alert">
+          {formError}
+        </div>
+      ) : null}
+
+      <FormInput
+        id="modal-event-title"
+        label="Title"
+        value={form.title}
+        onChange={(e) => setForm({ ...form, title: e.target.value })}
+        placeholder="Meeting, deadline, or reminder..."
+        required
+      />
+
+      <div className="form-grid-2">
+        <div className="form-field">
+          <label className="form-label" htmlFor="modal-event-type">Category</label>
+          <select
+            id="modal-event-type"
+            className="form-select"
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value })}
+          >
+            <option value="arrangement">Arrangement</option>
+            <option value="reminder">Reminder</option>
+            <option value="task">Task</option>
+          </select>
+        </div>
+
+        <div className="form-field">
+          <label className="form-label" htmlFor="modal-event-calendar">Calendar</label>
+          <select
+            id="modal-event-calendar"
+            className="form-select"
+            value={form.calendarId}
+            onChange={(e) => setForm({ ...form, calendarId: e.target.value })}
+          >
+            {writableCalendars.map((cal) => (
+              <option key={cal._id} value={cal._id}>
+                {cal.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="form-grid-2">
+        <FormInput
+          id="modal-event-start"
+          label="Start Date & Time"
+          type="datetime-local"
+          value={form.startDate}
+          onChange={(e) => handleStartChange(e.target.value)}
+          required
+        />
+
+        {form.type === 'arrangement' ? (
+          <FormInput
+            id="modal-event-end"
+            label="End Date & Time"
+            type="datetime-local"
+            value={form.endDate}
+            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+            required
+          />
+        ) : null}
+      </div>
+
+      <div className="form-field">
+        <label className="sidebar-checkbox-label">
+          <input
+            type="checkbox"
+            checked={form.allDay}
+            onChange={(e) => setForm({ ...form, allDay: e.target.checked })}
+          />
+          <span>All day event</span>
+        </label>
+      </div>
+
+      {form.type === 'arrangement' ? (
+        <>
+          <FormInput
+            id="modal-event-location"
+            label="Location"
+            value={form.location}
+            onChange={(e) => setForm({ ...form, location: e.target.value })}
+            placeholder="Room 302 or Zoom link"
+          />
+          <FormInput
+            id="modal-event-attendees"
+            label="Invite Friends (comma-separated emails)"
+            value={form.attendeesText}
+            onChange={(e) => setForm({ ...form, attendeesText: e.target.value })}
+            placeholder="alex@example.com, sam@example.com"
+          />
+        </>
+      ) : null}
+
+      {form.type === 'task' ? (
+        <div className="form-grid-2">
+          <div className="form-field">
+            <label className="form-label" htmlFor="modal-task-priority">Priority</label>
+            <select
+              id="modal-task-priority"
+              className="form-select"
+              value={form.priority}
+              onChange={(e) => setForm({ ...form, priority: e.target.value })}
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label className="form-label" htmlFor="modal-task-status">Status</label>
+            <select
+              id="modal-task-status"
+              className="form-select"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+            >
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+        </div>
+      ) : null}
+
+      {form.type === 'reminder' ? (
+        <FormInput
+          id="modal-remind-before"
+          label="Remind Minutes Before"
+          type="number"
+          value={form.remindMinutesBefore}
+          onChange={(e) => setForm({ ...form, remindMinutesBefore: e.target.value })}
+        />
+      ) : null}
+
+      <div className="form-field">
+        <label className="form-label">Color</label>
+        <div className="color-swatches">
+          {COLOR_PRESETS.map((hex) => (
+            <button
+              key={hex}
+              type="button"
+              className={`color-swatch-btn ${form.color === hex ? 'selected' : ''}`}
+              style={{ backgroundColor: hex }}
+              onClick={() => setForm({ ...form, color: hex })}
+              aria-label={`Select color ${hex}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="form-field">
+        <label className="form-label" htmlFor="modal-event-desc">Description</label>
+        <textarea
+          id="modal-event-desc"
+          rows={3}
+          className="form-textarea"
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          placeholder="Optional notes or details"
+        />
+      </div>
+
+      <div className="detail-actions">
+        <button type="button" className="btn btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? 'Saving...' : mode === 'edit' ? 'Save Changes' : 'Create Event'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function EventModal() {
+  const dispatch = useDispatch();
+  const { eventModal } = useSelector((state) => state.ui);
+  const { calendars } = useSelector((state) => state.calendars);
+  const { user } = useSelector((state) => state.auth);
+  const { isOpen, mode, initialDate, event } = eventModal;
+
+  const writableCalendars = calendars.filter((cal) => {
+    const ownerId = cal.owner?._id || cal.owner;
+    if (String(ownerId) === String(user?.id)) {
+      return true;
+    }
+    const share = (cal.sharedWith || []).find(
+      (entry) => String(entry.user?._id || entry.user) === String(user?.id)
+    );
+    return share && share.role === 'editor';
+  });
+
+  const handleClose = () => {
+    dispatch(closeEventModal());
+  };
+
+  const getModalTitle = () => {
+    if (mode === 'view') {
+      return event?.isHoliday ? 'National Holiday' : 'Event Details';
+    }
+    if (mode === 'edit') {
+      return 'Edit Event';
+    }
+    return 'Quick Create Event';
+  };
+
+  const bodyKey = `${mode}-${event?._id || ''}-${initialDate || ''}`;
+
+  return (
+    <Modal isOpen={isOpen} title={getModalTitle()} onClose={handleClose}>
+      {isOpen ? (
+        <EventModalBody
+          key={bodyKey}
+          mode={mode}
+          initialDate={initialDate}
+          event={event}
+          writableCalendars={writableCalendars}
+          calendars={calendars}
+          user={user}
+          onClose={handleClose}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+export default EventModal;
