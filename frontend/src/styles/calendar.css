@@ -479,6 +479,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .month-grid-wrapper {
+    overflow-x: auto;
+  }
+
+  .month-weekdays,
+  .month-weeks {
+    min-width: 580px;
+  }
+
   .month-weekdays,
   .month-week-row {
     grid-template-columns: 28px repeat(7, minmax(0, 1fr));
