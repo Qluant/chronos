@@ -1,5 +1,10 @@
 const express = require('express');
 const cors = require('cors');
+const authRoutes = require('./routes/authRoutes');
+const calendarRoutes = require('./routes/calendarRoutes');
+const eventRoutes = require('./routes/eventRoutes');
+const holidayRoutes = require('./routes/holidayRoutes');
+const { notFoundHandler, errorHandler } = require('./middlewares/errorMiddleware');
 
 const app = express();
 
@@ -10,14 +15,12 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', service: 'chronos-backend' });
 });
 
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not Found' });
-});
+app.use('/api/auth', authRoutes);
+app.use('/api/calendars', calendarRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/holidays', holidayRoutes);
 
-app.use((err, req, res, next) => {
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal Server Error'
-  });
-});
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 module.exports = app;

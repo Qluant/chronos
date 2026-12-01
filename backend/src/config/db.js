@@ -2,11 +2,12 @@ const mongoose = require('mongoose');
 
 const connectDB = async () => {
   const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/chronos';
-  try {
-    await mongoose.connect(uri);
-  } catch (err) {
-    process.exit(1);
-  }
+  await mongoose.connect(uri);
+  return mongoose.connection;
 };
 
-module.exports = connectDB;
+const disconnectDB = async () => {
+  await mongoose.disconnect();
+};
+
+module.exports = { connectDB, disconnectDB };
