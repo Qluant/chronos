@@ -1,7 +1,7 @@
 const Calendar = require('../models/Calendar');
 const Event = require('../models/Event');
 const { getUserCalendarRole } = require('./calendarController');
-const { sendEventInvitations } = require('../utils/emailService');
+const { sendEventInvitations, getNotificationHistory } = require('../utils/emailService');
 
 const DEFAULT_ARRANGEMENT_MS = 60 * 60 * 1000;
 
@@ -410,6 +410,45 @@ const inviteToEvent = async (req, res, next) => {
   }
 };
 
+const addEventNote = async (req, res, next) => {
+  try {
+    const { text } = req.body;
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const calendar = await Calendar.findById(event.calendarId);
+    const role = calendar ? getUserCalendarRole(calendar, req.user._id) : null;
+    if (!role) {
+      return res.status(403).json({ error: 'You do not have access to this event' });
+    }
+
+    event.notes.push({
+      author: req.user._id,
+      authorName: req.user.name,
+      text: String(text).trim()
+    });
+    await event.save();
+
+    const populated = await Event.findById(event._id)
+      .populate('calendarId', 'name color isDefault')
+      .populate('creatorId', 'name email');
+
+    return res.status(201).json({ event: populated });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const getOutboxNotifications = async (req, res) => {
+  const userEmail = String(req.user.email).toLowerCase();
+  const history = getNotificationHistory().filter(
+    (item) => item.from === userEmail || item.to === userEmail
+  );
+  return res.status(200).json({ notifications: history.reverse() });
+};
+
 module.exports = {
   getEvents,
   createEvent,
@@ -417,5 +456,7 @@ module.exports = {
   updateEvent,
   deleteEvent,
   inviteToEvent,
+  addEventNote,
+  getOutboxNotifications,
   resolveDefaultEndDate
 };

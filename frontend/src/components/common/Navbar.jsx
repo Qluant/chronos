@@ -7,6 +7,7 @@ import { fetchCountries } from '../../store/slices/calendarSlice';
 import { setSearchQuery, showToast, toggleSidebar } from '../../store/slices/uiSlice';
 import Modal from './Modal';
 import FormInput from './FormInput';
+import NotificationBell from './NotificationBell';
 
 const DEFAULT_COUNTRIES = [
   { countryCode: 'UA', name: 'Ukraine' },
@@ -141,6 +142,7 @@ function Navbar({ extraActions = null }) {
         </div>
 
         <div className="navbar-actions">
+          <NotificationBell />
           {extraActions}
 
           <button

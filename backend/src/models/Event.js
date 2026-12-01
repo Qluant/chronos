@@ -17,6 +17,32 @@ const attendeeSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const eventNoteSchema = new mongoose.Schema(
+  {
+    author: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    authorName: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    text: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
+  },
+  { _id: true }
+);
+
 const eventSchema = new mongoose.Schema(
   {
     title: {
@@ -87,7 +113,8 @@ const eventSchema = new mongoose.Schema(
       default: 15,
       min: 0
     },
-    attendees: [attendeeSchema]
+    attendees: [attendeeSchema],
+    notes: [eventNoteSchema]
   },
   {
     timestamps: true

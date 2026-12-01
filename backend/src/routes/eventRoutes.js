@@ -6,7 +6,9 @@ const {
   getEventById,
   updateEvent,
   deleteEvent,
-  inviteToEvent
+  inviteToEvent,
+  addEventNote,
+  getOutboxNotifications
 } = require('../controllers/eventController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const validateRequest = require('../middlewares/validateMiddleware');
@@ -15,6 +17,7 @@ const router = express.Router();
 
 router.use(authMiddleware);
 
+router.get('/notifications/outbox', getOutboxNotifications);
 router.get('/', getEvents);
 
 router.post(
@@ -82,6 +85,16 @@ router.post(
   ],
   validateRequest,
   inviteToEvent
+);
+
+router.post(
+  '/:id/notes',
+  [
+    param('id').isMongoId().withMessage('Invalid event ID'),
+    body('text').trim().isLength({ min: 1, max: 500 }).withMessage('Note text must be 1 to 500 characters')
+  ],
+  validateRequest,
+  addEventNote
 );
 
 module.exports = router;

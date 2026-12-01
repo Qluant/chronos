@@ -7,6 +7,7 @@ import MonthView from '../components/calendar/MonthView';
 import WeekView from '../components/calendar/WeekView';
 import YearView from '../components/calendar/YearView';
 import EventModal from '../components/calendar/EventModal';
+import EventNotesFeed from '../components/calendar/EventNotesFeed';
 import { fetchCalendars, fetchHolidays } from '../store/slices/calendarSlice';
 import { fetchEvents } from '../store/slices/eventSlice';
 
@@ -71,7 +72,7 @@ function CalendarPage() {
           {viewMode === 'year' ? <YearView visibleEvents={visibleEvents} /> : null}
         </main>
       </div>
-      <EventModal />
+      <EventModal renderExtraView={(evt) => <EventNotesFeed event={evt} />} />
     </div>
   );
 }

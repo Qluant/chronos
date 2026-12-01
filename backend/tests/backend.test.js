@@ -81,8 +81,10 @@ describe('Chronos Backend Core Logic & API', () => {
   it('rejects unauthenticated access to protected routes', async () => {
     const calRes = await makeRequest(server, 'GET', '/api/calendars');
     const eventRes = await makeRequest(server, 'GET', '/api/events');
+    const outboxRes = await makeRequest(server, 'GET', '/api/events/notifications/outbox');
     assert.equal(calRes.status, 401);
     assert.equal(eventRes.status, 401);
+    assert.equal(outboxRes.status, 401);
   });
 
   it('sets 60-minute default duration for arrangement events', () => {

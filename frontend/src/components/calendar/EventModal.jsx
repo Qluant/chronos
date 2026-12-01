@@ -556,8 +556,10 @@ function EventModal({ renderExtraView }) {
   const dispatch = useDispatch();
   const { eventModal } = useSelector((state) => state.ui);
   const { calendars } = useSelector((state) => state.calendars);
+  const { events } = useSelector((state) => state.events);
   const { user } = useSelector((state) => state.auth);
   const { isOpen, mode, initialDate, event } = eventModal;
+  const liveEvent = event ? (events.find((item) => item._id === event._id) || event) : null;
 
   const writableCalendars = calendars.filter((cal) => {
     const ownerId = cal.owner?._id || cal.owner;
@@ -576,7 +578,7 @@ function EventModal({ renderExtraView }) {
 
   const getModalTitle = () => {
     if (mode === 'view') {
-      return event?.isHoliday ? 'National Holiday' : 'Event Details';
+      return liveEvent?.isHoliday ? 'National Holiday' : 'Event Details';
     }
     if (mode === 'edit') {
       return 'Edit Event';
@@ -584,7 +586,7 @@ function EventModal({ renderExtraView }) {
     return 'Quick Create Event';
   };
 
-  const bodyKey = `${mode}-${event?._id || ''}-${initialDate || ''}`;
+  const bodyKey = `${mode}-${liveEvent?._id || ''}-${initialDate || ''}`;
 
   return (
     <Modal isOpen={isOpen} title={getModalTitle()} onClose={handleClose}>
@@ -593,12 +595,12 @@ function EventModal({ renderExtraView }) {
           key={bodyKey}
           mode={mode}
           initialDate={initialDate}
-          event={event}
+          event={liveEvent}
           writableCalendars={writableCalendars}
           calendars={calendars}
           user={user}
           onClose={handleClose}
-          extraViewSection={renderExtraView && event ? renderExtraView(event) : null}
+          extraViewSection={renderExtraView && liveEvent ? renderExtraView(liveEvent) : null}
         />
       ) : null}
     </Modal>

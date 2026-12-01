@@ -61,11 +61,46 @@ export const inviteToEvent = createAsyncThunk(
   }
 );
 
+export const addEventNote = createAsyncThunk(
+  'events/addEventNote',
+  async ({ id, text }, { rejectWithValue }) => {
+    try {
+      const response = await axiosClient.post(`/events/${id}/notes`, { text });
+      return response.data.event;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to post note');
+    }
+  }
+);
+
+export const fetchOutboxNotifications = createAsyncThunk(
+  'events/fetchOutboxNotifications',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axiosClient.get('/events/notifications/outbox');
+      return response.data.notifications;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to load email previews');
+    }
+  }
+);
+
+const syncEventInState = (state, updatedEvent) => {
+  const idx = state.events.findIndex((item) => item._id === updatedEvent._id);
+  if (idx >= 0) {
+    state.events[idx] = updatedEvent;
+  }
+  if (state.selectedEvent && state.selectedEvent._id === updatedEvent._id) {
+    state.selectedEvent = updatedEvent;
+  }
+};
+
 const eventSlice = createSlice({
   name: 'events',
   initialState: {
     events: [],
     selectedEvent: null,
+    outboxNotifications: [],
     loading: false,
     error: null
   },
@@ -95,13 +130,7 @@ const eventSlice = createSlice({
         state.events.push(action.payload);
       })
       .addCase(updateEvent.fulfilled, (state, action) => {
-        const idx = state.events.findIndex((item) => item._id === action.payload._id);
-        if (idx >= 0) {
-          state.events[idx] = action.payload;
-        }
-        if (state.selectedEvent && state.selectedEvent._id === action.payload._id) {
-          state.selectedEvent = action.payload;
-        }
+        syncEventInState(state, action.payload);
       })
       .addCase(deleteEvent.fulfilled, (state, action) => {
         state.events = state.events.filter((item) => item._id !== action.payload);
@@ -110,10 +139,13 @@ const eventSlice = createSlice({
         }
       })
       .addCase(inviteToEvent.fulfilled, (state, action) => {
-        const idx = state.events.findIndex((item) => item._id === action.payload._id);
-        if (idx >= 0) {
-          state.events[idx] = action.payload;
-        }
+        syncEventInState(state, action.payload);
+      })
+      .addCase(addEventNote.fulfilled, (state, action) => {
+        syncEventInState(state, action.payload);
+      })
+      .addCase(fetchOutboxNotifications.fulfilled, (state, action) => {
+        state.outboxNotifications = action.payload;
       });
   }
 });
