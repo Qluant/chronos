@@ -63,6 +63,23 @@ function CreateEventPage() {
 
   const selectedCalendarId = calendarId || writableCalendars[0]?._id || '';
 
+  const handleCalendarChange = (nextCalendarId) => {
+    setCalendarId(nextCalendarId);
+    const target = writableCalendars.find((item) => item._id === nextCalendarId);
+    if (!target) {
+      return;
+    }
+    const ownerId = target.owner?._id || target.owner;
+    if (String(ownerId) === String(user?.id)) {
+      setColor(target.color || '#2563eb');
+    } else {
+      const share = (target.sharedWith || []).find(
+        (entry) => String(entry.user?._id || entry.user) === String(user?.id)
+      );
+      setColor(share?.color || target.color || '#10b981');
+    }
+  };
+
   const handleStartChange = (value) => {
     setStartDate(value);
     const parsed = new Date(value);
@@ -189,7 +206,7 @@ function CreateEventPage() {
                   id="page-event-calendar"
                   className="form-select"
                   value={selectedCalendarId}
-                  onChange={(e) => setCalendarId(e.target.value)}
+                  onChange={(e) => handleCalendarChange(e.target.value)}
                 >
                   {writableCalendars.map((cal) => (
                     <option key={cal._id} value={cal._id}>
