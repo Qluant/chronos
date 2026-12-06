@@ -51,7 +51,7 @@ function NotificationBell() {
           })
         );
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          new Notification('Chronos Reminder', {
+          new Notification('Plan It Reminder', {
             body: `${evt.title} starts at ${formatTime(evt.startDate)}`
           });
         }

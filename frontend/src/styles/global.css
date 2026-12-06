@@ -132,7 +132,7 @@ textarea {
 .form-select:focus,
 .form-textarea:focus {
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(227, 30, 36, 0.15);
 }
 
 .form-input-error {
@@ -221,4 +221,23 @@ textarea {
 
 .toast-banner-error {
   background-color: var(--danger);
+}
+
+.navbar-brand-text,
+.auth-title {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--accent-primary);
+}
+
+h1, h2, h3 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.btn-primary, button[type='submit'] {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }

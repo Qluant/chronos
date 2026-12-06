@@ -125,7 +125,7 @@ function Navbar({ extraActions = null }) {
             <span className="navbar-brand-icon">
               <CalendarDays size={18} />
             </span>
-            <span className="navbar-brand-text">Chronos</span>
+            <span className="navbar-brand-text">Plan It</span>
           </Link>
         </div>
 

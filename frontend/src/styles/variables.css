@@ -7,9 +7,9 @@
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
-  --accent-primary: #2563eb;
-  --accent-primary-hover: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --accent-primary: #e31e24;
+  --accent-primary-hover: #b9151a;
+  --accent-soft: #fdecec;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --success: #16a34a;
@@ -24,5 +24,5 @@
   --radius-lg: 14px;
   --sidebar-width: 280px;
   --navbar-height: 64px;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }

@@ -50,7 +50,7 @@ function LoginPage() {
             <CalendarDays size={22} />
           </div>
           <h1 className="auth-title">Welcome back</h1>
-          <p className="auth-subtitle">Sign in to access your Chronos planner</p>
+          <p className="auth-subtitle">Sign in to access your Plan It planner</p>
         </div>
 
         {(validationError || error) ? (

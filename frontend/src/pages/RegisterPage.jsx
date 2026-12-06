@@ -82,7 +82,7 @@ function RegisterPage() {
             <CalendarDays size={22} />
           </div>
           <h1 className="auth-title">Create your account</h1>
-          <p className="auth-subtitle">Start managing your schedules with Chronos</p>
+          <p className="auth-subtitle">Start managing your schedules with Plan It</p>
         </div>
 
         {(validationError || error) ? (

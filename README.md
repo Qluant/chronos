@@ -1,6 +1,6 @@
-# Chronos
+# Plan It
 
-Chronos is a full-stack time management and collaborative event calendar application built with **Node.js**, **Express**, **MongoDB/Mongoose**, **React**, **Redux Toolkit**, and **Docker**.
+Plan It is a full-stack time management and collaborative event calendar application built with **Node.js**, **Express**, **MongoDB/Mongoose**, **React**, **Redux Toolkit**, and **Docker**.
 
 It enables users to organize meetings (`arrangement`), alerts (`reminder`), and actionable items (`task`) across multiple personal and shared calendars, complete with regional national holidays, dual event creation flows, notifications, and event discussion notes.
 
