@@ -10,6 +10,15 @@ const userSchema = new mongoose.Schema(
       minlength: [2, 'Name must be at least 2 characters'],
       maxlength: [60, 'Name must be at most 60 characters']
     },
+    username: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      sparse: true,
+      unique: true,
+      minlength: [2, 'Login must be at least 2 characters'],
+      maxlength: [40, 'Login must be at most 40 characters']
+    },
     email: {
       type: String,
       required: [true, 'Email is required'],

@@ -318,8 +318,6 @@
 
 .week-timed-event {
   position: absolute;
-  left: 3px;
-  right: 3px;
   padding: 4px 6px;
   border-radius: 5px;
   color: #ffffff;
@@ -327,11 +325,12 @@
   overflow: hidden;
   cursor: pointer;
   z-index: 5;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   text-align: left;
+  box-sizing: border-box;
 }
 
 .year-grid {

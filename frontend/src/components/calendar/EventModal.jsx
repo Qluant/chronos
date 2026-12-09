@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { CheckCircle2, Edit3, MailPlus, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Edit3, Mail, MailPlus, Trash2, XCircle } from 'lucide-react';
 import Modal from '../common/Modal';
 import FormInput from '../common/FormInput';
-import { createEvent, deleteEvent, inviteToEvent, updateEvent } from '../../store/slices/eventSlice';
+import {
+  createEvent,
+  deleteEvent,
+  inviteToEvent,
+  respondToInvitation,
+  sendEventReminderEmailNow,
+  updateEvent
+} from '../../store/slices/eventSlice';
 import { closeEventModal, openEditModal, showToast } from '../../store/slices/uiSlice';
 import { formatDateTimeLocal, formatTime } from '../../utils/dateUtils';
 
@@ -23,7 +30,7 @@ const resolveUserCalendarColor = (calendar, userId) => {
   return share?.color || calendar.color || '#10b981';
 };
 
-const buildInitialForm = (mode, initialDate, event, defaultCalendar, userId) => {
+const buildInitialForm = (mode, initialDate, defaultType, event, defaultCalendar, userId) => {
   if ((mode === 'edit' || mode === 'view') && event) {
     return {
       title: event.title || '',
@@ -48,7 +55,7 @@ const buildInitialForm = (mode, initialDate, event, defaultCalendar, userId) => 
     title: '',
     description: '',
     calendarId: defaultCalendar?._id || '',
-    type: 'arrangement',
+    type: defaultType || 'arrangement',
     startDate: formatDateTimeLocal(start),
     endDate: formatDateTimeLocal(end),
     allDay: false,
@@ -64,6 +71,7 @@ const buildInitialForm = (mode, initialDate, event, defaultCalendar, userId) => 
 function EventModalBody({
   mode,
   initialDate,
+  defaultType,
   event,
   writableCalendars,
   calendars,
@@ -74,7 +82,7 @@ function EventModalBody({
   const dispatch = useDispatch();
   const defaultCalendar = writableCalendars[0] || null;
   const [form, setForm] = useState(() =>
-    buildInitialForm(mode, initialDate, event, defaultCalendar, user?.id)
+    buildInitialForm(mode, initialDate, defaultType, event, defaultCalendar, user?.id)
   );
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -192,17 +200,45 @@ function EventModalBody({
 
   const handleQuickInvite = async (e) => {
     e.preventDefault();
-    if (!inviteEmail.trim() || !inviteEmail.includes('@')) {
+    const cleaned = inviteEmail.trim();
+    if (!cleaned || !cleaned.includes('@')) {
+      dispatch(showToast({ type: 'error', message: 'Please enter a valid email address' }));
       return;
     }
     const res = await dispatch(
-      inviteToEvent({ id: event._id, emails: [inviteEmail.trim()] })
+      inviteToEvent({ id: event._id, emails: [cleaned] })
     );
     if (inviteToEvent.fulfilled.match(res)) {
       setInviteEmail('');
-      dispatch(showToast({ type: 'success', message: 'Invitation sent' }));
+      dispatch(showToast({ type: 'success', message: 'Event invitation sent' }));
     } else {
       dispatch(showToast({ type: 'error', message: res.payload || 'Failed to invite guest' }));
+    }
+  };
+
+  const handleRespond = async (status) => {
+    const res = await dispatch(respondToInvitation({ id: event._id, status }));
+    if (respondToInvitation.fulfilled.match(res)) {
+      dispatch(showToast({ type: 'success', message: `Invitation ${status}` }));
+    } else {
+      dispatch(showToast({ type: 'error', message: res.payload || 'Failed to update response' }));
+    }
+  };
+
+  const handleSendReminderEmail = async () => {
+    const res = await dispatch(sendEventReminderEmailNow(event._id));
+    if (sendEventReminderEmailNow.fulfilled.match(res)) {
+      const note = res.payload;
+      dispatch(
+        showToast({
+          type: 'success',
+          message: note?.delivered
+            ? 'Reminder email sent'
+            : 'Reminder email queued in Email Previews'
+        })
+      );
+    } else {
+      dispatch(showToast({ type: 'error', message: res.payload || 'Failed to send reminder email' }));
     }
   };
 
@@ -236,6 +272,11 @@ function EventModalBody({
     const isCreator = String(event?.creatorId?._id || event?.creatorId) === String(user?.id);
     return isCalOwner || isCreator;
   };
+
+  const userEmail = String(user?.email || '').trim().toLowerCase();
+  const myAttendeeEntry = event && !event.isHoliday
+    ? (event.attendees || []).find((item) => item.email === userEmail)
+    : null;
 
   if (mode === 'view' && event) {
     return (
@@ -307,12 +348,46 @@ function EventModalBody({
 
         {event.attendees && event.attendees.length > 0 ? (
           <div className="detail-row">
-            <span className="detail-label">Invited Guests</span>
-            <span>{event.attendees.map((item) => item.email).join(', ')}</span>
+            <span className="detail-label">Shared With / Invited Guests</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {event.attendees.map((item) => (
+                <span key={item.email} className="badge-subtle">
+                  {item.email} ({item.status})
+                </span>
+              ))}
+            </div>
           </div>
         ) : null}
 
-        {!event.isHoliday && event.type === 'arrangement' && canModifyEvent() ? (
+        {myAttendeeEntry ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Your invitation status: <strong style={{ textTransform: 'capitalize' }}>{myAttendeeEntry.status}</strong>
+            </span>
+            {myAttendeeEntry.status !== 'accepted' ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => handleRespond('accepted')}
+              >
+                <Check size={14} />
+                Accept
+              </button>
+            ) : null}
+            {myAttendeeEntry.status !== 'declined' ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => handleRespond('declined')}
+              >
+                <XCircle size={14} />
+                Decline
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!event.isHoliday && canModifyEvent() ? (
           <form
             onSubmit={handleQuickInvite}
             style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center' }}
@@ -320,7 +395,7 @@ function EventModalBody({
             <input
               type="email"
               className="form-input"
-              placeholder="Invite friend by email..."
+              placeholder="Share event / invite by email..."
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
             />
@@ -335,6 +410,14 @@ function EventModalBody({
 
         {!event.isHoliday ? (
           <div className="detail-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleSendReminderEmail}
+            >
+              <Mail size={15} />
+              Email Reminder
+            </button>
             {event.type === 'task' && canModifyEvent() ? (
               <button
                 type="button"
@@ -454,23 +537,22 @@ function EventModalBody({
       </div>
 
       {form.type === 'arrangement' ? (
-        <>
-          <FormInput
-            id="modal-event-location"
-            label="Location"
-            value={form.location}
-            onChange={(e) => setForm({ ...form, location: e.target.value })}
-            placeholder="Room 302 or Zoom link"
-          />
-          <FormInput
-            id="modal-event-attendees"
-            label="Invite Friends (comma-separated emails)"
-            value={form.attendeesText}
-            onChange={(e) => setForm({ ...form, attendeesText: e.target.value })}
-            placeholder="alex@example.com, sam@example.com"
-          />
-        </>
+        <FormInput
+          id="modal-event-location"
+          label="Location"
+          value={form.location}
+          onChange={(e) => setForm({ ...form, location: e.target.value })}
+          placeholder="Room 302 or Zoom link"
+        />
       ) : null}
+
+      <FormInput
+        id="modal-event-attendees"
+        label="Share Event / Invite Friends (comma-separated emails)"
+        value={form.attendeesText}
+        onChange={(e) => setForm({ ...form, attendeesText: e.target.value })}
+        placeholder="alex@example.com, sam@example.com"
+      />
 
       {form.type === 'task' ? (
         <div className="form-grid-2">
@@ -556,10 +638,14 @@ function EventModal({ renderExtraView }) {
   const dispatch = useDispatch();
   const { eventModal } = useSelector((state) => state.ui);
   const { calendars } = useSelector((state) => state.calendars);
-  const { events } = useSelector((state) => state.events);
+  const { events, invitations } = useSelector((state) => state.events);
   const { user } = useSelector((state) => state.auth);
-  const { isOpen, mode, initialDate, event } = eventModal;
-  const liveEvent = event ? (events.find((item) => item._id === event._id) || event) : null;
+  const { isOpen, mode, initialDate, defaultType, event } = eventModal;
+  const liveEvent = event
+    ? (events.find((item) => item._id === event._id)
+      || invitations.find((item) => item._id === event._id)
+      || event)
+    : null;
 
   const writableCalendars = calendars.filter((cal) => {
     const ownerId = cal.owner?._id || cal.owner;
@@ -586,7 +672,7 @@ function EventModal({ renderExtraView }) {
     return 'Quick Create Event';
   };
 
-  const bodyKey = `${mode}-${liveEvent?._id || ''}-${initialDate || ''}`;
+  const bodyKey = `${mode}-${liveEvent?._id || ''}-${initialDate || ''}-${defaultType || 'arrangement'}`;
 
   return (
     <Modal isOpen={isOpen} title={getModalTitle()} onClose={handleClose}>
@@ -595,6 +681,7 @@ function EventModal({ renderExtraView }) {
           key={bodyKey}
           mode={mode}
           initialDate={initialDate}
+          defaultType={defaultType}
           event={liveEvent}
           writableCalendars={writableCalendars}
           calendars={calendars}

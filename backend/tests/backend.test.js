@@ -5,7 +5,7 @@ const app = require('../src/app');
 const { resolveDefaultEndDate } = require('../src/controllers/eventController');
 const { getUserCalendarRole } = require('../src/controllers/calendarController');
 const { errorHandler } = require('../src/middlewares/errorMiddleware');
-const { sendEventInvitations } = require('../src/utils/emailService');
+const { sendEventInvitations, sendEventReminderEmail } = require('../src/utils/emailService');
 const { fetchHolidaysByYearAndCountry } = require('../src/utils/holidayClient');
 
 const makeRequest = (server, method, path, body = null, headers = {}) =>
@@ -82,9 +82,11 @@ describe('Chronos Backend Core Logic & API', () => {
     const calRes = await makeRequest(server, 'GET', '/api/calendars');
     const eventRes = await makeRequest(server, 'GET', '/api/events');
     const outboxRes = await makeRequest(server, 'GET', '/api/events/notifications/outbox');
+    const invRes = await makeRequest(server, 'GET', '/api/events/invitations');
     assert.equal(calRes.status, 401);
     assert.equal(eventRes.status, 401);
     assert.equal(outboxRes.status, 401);
+    assert.equal(invRes.status, 401);
   });
 
   it('sets 60-minute default duration for arrangement events', () => {
@@ -142,13 +144,19 @@ describe('Chronos Backend Core Logic & API', () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'test';
     const records = await sendEventInvitations({
-      event: { _id: 'evt1', title: 'Team Sync', startDate: '2026-12-02T09:00:00Z' },
-      inviter: { email: 'owner@example.com' },
+      event: { _id: 'evt1', title: 'Team Sync', type: 'arrangement', startDate: '2026-12-02T09:00:00Z' },
+      inviter: { name: 'Owner', email: 'owner@example.com' },
       emails: ['Friend@Example.com', 'friend@example.com', 'invalid']
+    });
+    const reminderEntry = await sendEventReminderEmail({
+      event: { _id: 'evt1', title: 'Team Sync', type: 'reminder', startDate: '2026-12-02T09:00:00Z' },
+      recipientEmail: 'friend@example.com'
     });
     process.env.NODE_ENV = originalEnv;
     assert.equal(records.length, 1);
     assert.equal(records[0].to, 'friend@example.com');
+    assert.equal(reminderEntry.type, 'event_reminder');
+    assert.equal(reminderEntry.to, 'friend@example.com');
   });
 
   it('normalizes holiday API responses cleanly', async () => {

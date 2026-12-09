@@ -113,6 +113,10 @@ const eventSchema = new mongoose.Schema(
       default: 15,
       min: 0
     },
+    reminderEmailSent: {
+      type: Boolean,
+      default: false
+    },
     attendees: [attendeeSchema],
     notes: [eventNoteSchema]
   },

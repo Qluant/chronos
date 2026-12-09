@@ -10,6 +10,7 @@ const generateToken = (userId) => {
 const sanitizeUser = (user) => ({
   id: user._id,
   name: user.name,
+  username: user.username || null,
   email: user.email,
   region: user.region,
   defaultEventColor: user.defaultEventColor,
@@ -18,20 +19,33 @@ const sanitizeUser = (user) => ({
 
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, region } = req.body;
+    const { name, username, email, password, region } = req.body;
     const normalizedEmail = String(email).trim().toLowerCase();
+    const normalizedUsername = username ? String(username).trim().toLowerCase() : undefined;
 
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(409).json({ error: 'User with this email already exists' });
     }
 
-    const user = await User.create({
-      name,
+    if (normalizedUsername) {
+      const existingLogin = await User.findOne({ username: normalizedUsername });
+      if (existingLogin) {
+        return res.status(409).json({ error: 'User with this login already exists' });
+      }
+    }
+
+    const userPayload = {
+      name: (name || username || '').trim(),
       email: normalizedEmail,
       password,
       region: region ? String(region).toUpperCase() : 'UA'
-    });
+    };
+    if (normalizedUsername) {
+      userPayload.username = normalizedUsername;
+    }
+
+    const user = await User.create(userPayload);
 
     const defaultCalendar = await Calendar.create({
       name: 'Main',
@@ -55,17 +69,20 @@ const register = async (req, res, next) => {
 
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-    const normalizedEmail = String(email).trim().toLowerCase();
+    const { identifier, email, username, password } = req.body;
+    const rawLogin = String(identifier || email || username || '').trim().toLowerCase();
 
-    const user = await User.findOne({ email: normalizedEmail }).select('+password');
+    const user = await User.findOne({
+      $or: [{ email: rawLogin }, { username: rawLogin }]
+    }).select('+password');
+
     if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials' });
     }
 
     const existingDefault = await Calendar.findOne({ owner: user._id, isDefault: true });

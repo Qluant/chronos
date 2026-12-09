@@ -4,10 +4,10 @@ import { openCreateModal, openViewModal } from '../../store/slices/uiSlice';
 import {
   doesEventOverlapDay,
   formatTime,
-  getEventDurationMinutes,
   getISOWeekNumber,
   getWeekDays,
   isSameDay,
+  layoutDayTimedEvents,
   WEEKDAY_NAMES
 } from '../../utils/dateUtils';
 import EventItem from './EventItem';
@@ -77,6 +77,8 @@ function WeekView({ visibleEvents }) {
           const timedEvents = visibleEvents.filter(
             (evt) => !evt.allDay && !evt.isHoliday && doesEventOverlapDay(evt, dayDate)
           );
+          const layoutItems = layoutDayTimedEvents(timedEvents, dayDate);
+
           return (
             <div key={dayDate.toISOString()} className="week-day-column">
               {HOURS.map((hour) => (
@@ -87,15 +89,11 @@ function WeekView({ visibleEvents }) {
                 />
               ))}
 
-              {timedEvents.map((evt) => {
-                const start = new Date(evt.startDate);
-                const isSameStartDay = isSameDay(start, dayDate);
-                const startMinutes = isSameStartDay
-                  ? start.getHours() * 60 + start.getMinutes()
-                  : 0;
-                const durationMinutes = getEventDurationMinutes(evt);
-                const topPx = (startMinutes / 60) * HOUR_HEIGHT;
-                const heightPx = Math.max((durationMinutes / 60) * HOUR_HEIGHT, 24);
+              {layoutItems.map(({ event: evt, startMin, endMin, col, totalCols }) => {
+                const topPx = (startMin / 60) * HOUR_HEIGHT;
+                const heightPx = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+                const leftExpr = `calc(${(col / totalCols) * 100}% + 2px)`;
+                const widthExpr = `calc(${(1 / totalCols) * 100}% - 4px)`;
 
                 return (
                   <button
@@ -105,15 +103,18 @@ function WeekView({ visibleEvents }) {
                     style={{
                       top: `${topPx}px`,
                       height: `${Math.min(heightPx, 24 * HOUR_HEIGHT - topPx)}px`,
+                      left: leftExpr,
+                      width: widthExpr,
                       backgroundColor: evt.color || '#2563eb'
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
                       dispatch(openViewModal(evt));
                     }}
+                    title={`${evt.title} (${formatTime(evt.startDate)} - ${formatTime(evt.endDate)})`}
                   >
-                    <strong>{evt.title}</strong>
-                    <span>
+                    <strong className="event-chip-title">{evt.title}</strong>
+                    <span className="event-chip-title">
                       {formatTime(evt.startDate)} - {formatTime(evt.endDate)}
                     </span>
                   </button>

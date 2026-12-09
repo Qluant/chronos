@@ -8,7 +8,8 @@ import {
   getISOWeekNumber,
   getMonthGridDays,
   getWeekDays,
-  isSameDay
+  isSameDay,
+  layoutDayTimedEvents
 } from '../src/utils/dateUtils.js';
 
 describe('Chronos Frontend Date Utilities', () => {
@@ -57,5 +58,35 @@ describe('Chronos Frontend Date Utilities', () => {
     assert.equal(getEventDurationMinutes(shortReminder), 30);
     const formatted = formatDateTimeLocal(new Date(2026, 11, 1, 8, 5));
     assert.equal(formatted, '2026-12-01T08:05');
+  });
+
+  it('splits intersecting week events into side-by-side columns like Teams', () => {
+    const day = new Date(2026, 11, 9);
+    const e1 = {
+      _id: '1',
+      startDate: new Date(2026, 11, 9, 17, 30).toISOString(),
+      endDate: new Date(2026, 11, 9, 18, 30).toISOString()
+    };
+    const e2 = {
+      _id: '2',
+      startDate: new Date(2026, 11, 9, 18, 0).toISOString(),
+      endDate: new Date(2026, 11, 9, 19, 0).toISOString()
+    };
+    const e3 = {
+      _id: '3',
+      startDate: new Date(2026, 11, 9, 10, 0).toISOString(),
+      endDate: new Date(2026, 11, 9, 11, 0).toISOString()
+    };
+
+    const layout = layoutDayTimedEvents([e1, e2, e3], day);
+    const morning = layout.find((item) => item.event._id === '3');
+    const firstOverlap = layout.find((item) => item.event._id === '1');
+    const secondOverlap = layout.find((item) => item.event._id === '2');
+
+    assert.equal(morning.totalCols, 1);
+    assert.equal(morning.col, 0);
+    assert.equal(firstOverlap.totalCols, 2);
+    assert.equal(secondOverlap.totalCols, 2);
+    assert.notEqual(firstOverlap.col, secondOverlap.col);
   });
 });

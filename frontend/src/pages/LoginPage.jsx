@@ -9,7 +9,7 @@ function LoginPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { loading, error, token, user } = useSelector((state) => state.auth);
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState('');
 
@@ -27,8 +27,8 @@ function LoginPage() {
     event.preventDefault();
     setValidationError('');
 
-    if (!email.trim() || !email.includes('@')) {
-      setValidationError('Please enter a valid email address');
+    if (!identifier.trim()) {
+      setValidationError('Please enter your email or login');
       return;
     }
     if (!password) {
@@ -36,7 +36,7 @@ function LoginPage() {
       return;
     }
 
-    const result = await dispatch(loginUser({ email: email.trim(), password }));
+    const result = await dispatch(loginUser({ identifier: identifier.trim(), password }));
     if (loginUser.fulfilled.match(result)) {
       navigate('/');
     }
@@ -61,12 +61,12 @@ function LoginPage() {
 
         <form onSubmit={handleSubmit} noValidate>
           <FormInput
-            id="login-email"
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            id="login-identifier"
+            label="Email or Login"
+            type="text"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="hernan_cortes or you@example.com"
             required
           />
           <FormInput

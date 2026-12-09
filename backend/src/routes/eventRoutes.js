@@ -7,6 +7,9 @@ const {
   updateEvent,
   deleteEvent,
   inviteToEvent,
+  getInvitations,
+  respondToInvitation,
+  sendReminderEmailNow,
   addEventNote,
   getOutboxNotifications
 } = require('../controllers/eventController');
@@ -18,6 +21,7 @@ const router = express.Router();
 router.use(authMiddleware);
 
 router.get('/notifications/outbox', getOutboxNotifications);
+router.get('/invitations', getInvitations);
 router.get('/', getEvents);
 
 router.post(
@@ -85,6 +89,23 @@ router.post(
   ],
   validateRequest,
   inviteToEvent
+);
+
+router.post(
+  '/:id/respond',
+  [
+    param('id').isMongoId().withMessage('Invalid event ID'),
+    body('status').isIn(['accepted', 'declined']).withMessage('Status must be accepted or declined')
+  ],
+  validateRequest,
+  respondToInvitation
+);
+
+router.post(
+  '/:id/send-reminder',
+  [param('id').isMongoId().withMessage('Invalid event ID')],
+  validateRequest,
+  sendReminderEmailNow
 );
 
 router.post(

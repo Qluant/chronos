@@ -13,6 +13,18 @@ export const fetchEvents = createAsyncThunk(
   }
 );
 
+export const fetchInvitations = createAsyncThunk(
+  'events/fetchInvitations',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axiosClient.get('/events/invitations');
+      return response.data.invitations;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to load invitations');
+    }
+  }
+);
+
 export const createEvent = createAsyncThunk(
   'events/createEvent',
   async (payload, { rejectWithValue }) => {
@@ -61,6 +73,30 @@ export const inviteToEvent = createAsyncThunk(
   }
 );
 
+export const respondToInvitation = createAsyncThunk(
+  'events/respondToInvitation',
+  async ({ id, status }, { rejectWithValue }) => {
+    try {
+      const response = await axiosClient.post(`/events/${id}/respond`, { status });
+      return response.data.event;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to respond to invitation');
+    }
+  }
+);
+
+export const sendEventReminderEmailNow = createAsyncThunk(
+  'events/sendEventReminderEmailNow',
+  async (id, { rejectWithValue }) => {
+    try {
+      const response = await axiosClient.post(`/events/${id}/send-reminder`);
+      return response.data.notification;
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.error || 'Failed to send email reminder');
+    }
+  }
+);
+
 export const addEventNote = createAsyncThunk(
   'events/addEventNote',
   async ({ id, text }, { rejectWithValue }) => {
@@ -90,6 +126,10 @@ const syncEventInState = (state, updatedEvent) => {
   if (idx >= 0) {
     state.events[idx] = updatedEvent;
   }
+  const invIdx = state.invitations.findIndex((item) => item._id === updatedEvent._id);
+  if (invIdx >= 0) {
+    state.invitations[invIdx] = updatedEvent;
+  }
   if (state.selectedEvent && state.selectedEvent._id === updatedEvent._id) {
     state.selectedEvent = updatedEvent;
   }
@@ -99,6 +139,7 @@ const eventSlice = createSlice({
   name: 'events',
   initialState: {
     events: [],
+    invitations: [],
     selectedEvent: null,
     outboxNotifications: [],
     loading: false,
@@ -126,6 +167,9 @@ const eventSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
+      .addCase(fetchInvitations.fulfilled, (state, action) => {
+        state.invitations = action.payload;
+      })
       .addCase(createEvent.fulfilled, (state, action) => {
         state.events.push(action.payload);
       })
@@ -134,6 +178,7 @@ const eventSlice = createSlice({
       })
       .addCase(deleteEvent.fulfilled, (state, action) => {
         state.events = state.events.filter((item) => item._id !== action.payload);
+        state.invitations = state.invitations.filter((item) => item._id !== action.payload);
         if (state.selectedEvent && state.selectedEvent._id === action.payload) {
           state.selectedEvent = null;
         }
@@ -141,11 +186,25 @@ const eventSlice = createSlice({
       .addCase(inviteToEvent.fulfilled, (state, action) => {
         syncEventInState(state, action.payload);
       })
+      .addCase(respondToInvitation.fulfilled, (state, action) => {
+        const updated = action.payload;
+        syncEventInState(state, updated);
+        const existingIdx = state.events.findIndex((item) => item._id === updated._id);
+        const hasDeclined = (updated.attendees || []).some(
+          (item) => item.status === 'declined'
+        );
+        if (existingIdx === -1 && !hasDeclined) {
+          state.events.push(updated);
+        }
+      })
       .addCase(addEventNote.fulfilled, (state, action) => {
         syncEventInState(state, action.payload);
       })
       .addCase(fetchOutboxNotifications.fulfilled, (state, action) => {
         state.outboxNotifications = action.payload;
+      })
+      .addCase(sendEventReminderEmailNow.fulfilled, (state, action) => {
+        state.outboxNotifications.unshift(action.payload);
       });
   }
 });

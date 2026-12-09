@@ -251,23 +251,22 @@ function CreateEventPage() {
             </div>
 
             {type === 'arrangement' ? (
-              <>
-                <FormInput
-                  id="page-event-location"
-                  label="Location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Office, online link, or address"
-                />
-                <FormInput
-                  id="page-event-attendees"
-                  label="Invite Friends by Email (comma-separated)"
-                  value={attendeesText}
-                  onChange={(e) => setAttendeesText(e.target.value)}
-                  placeholder="friend1@example.com, friend2@example.com"
-                />
-              </>
+              <FormInput
+                id="page-event-location"
+                label="Location"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Office, online link, or address"
+              />
             ) : null}
+
+            <FormInput
+              id="page-event-attendees"
+              label="Share Event / Invite Friends by Email (comma-separated)"
+              value={attendeesText}
+              onChange={(e) => setAttendeesText(e.target.value)}
+              placeholder="friend1@example.com, friend2@example.com"
+            />
 
             {type === 'task' ? (
               <div className="form-grid-2">

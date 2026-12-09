@@ -21,6 +21,7 @@ function RegisterPage() {
   const navigate = useNavigate();
   const { loading, error, token, user } = useSelector((state) => state.auth);
   const { countries } = useSelector((state) => state.calendars);
+  const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,8 +49,12 @@ function RegisterPage() {
     event.preventDefault();
     setValidationError('');
 
-    if (name.trim().length < 2) {
-      setValidationError('Name must be at least 2 characters');
+    if (username.trim() && username.trim().length < 2) {
+      setValidationError('Login must be at least 2 characters');
+      return;
+    }
+    if (name.trim().length < 2 && username.trim().length < 2) {
+      setValidationError('Please enter your login or full name');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
@@ -61,14 +66,17 @@ function RegisterPage() {
       return;
     }
 
-    const result = await dispatch(
-      registerUser({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-        region
-      })
-    );
+    const payload = {
+      name: (name.trim() || username.trim()),
+      email: email.trim(),
+      password,
+      region
+    };
+    if (username.trim()) {
+      payload.username = username.trim();
+    }
+
+    const result = await dispatch(registerUser(payload));
     if (registerUser.fulfilled.match(result)) {
       navigate('/');
     }
@@ -93,11 +101,18 @@ function RegisterPage() {
 
         <form onSubmit={handleSubmit} noValidate>
           <FormInput
+            id="register-username"
+            label="Login (Username)"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="hernan_cortes"
+          />
+          <FormInput
             id="register-name"
             label="Full Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Alex Johnson"
+            placeholder="Hernan Cortes"
             required
           />
           <FormInput

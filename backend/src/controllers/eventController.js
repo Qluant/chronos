@@ -1,7 +1,11 @@
 const Calendar = require('../models/Calendar');
 const Event = require('../models/Event');
 const { getUserCalendarRole } = require('./calendarController');
-const { sendEventInvitations, getNotificationHistory } = require('../utils/emailService');
+const {
+  sendEventInvitations,
+  sendEventReminderEmail,
+  getNotificationHistory
+} = require('../utils/emailService');
 
 const DEFAULT_ARRANGEMENT_MS = 60 * 60 * 1000;
 
@@ -25,6 +29,14 @@ const normalizeAttendees = (attendees) => {
     }
   }
   return result;
+};
+
+const isUserInvitedToEvent = (event, userEmail) => {
+  if (!event || !userEmail) {
+    return false;
+  }
+  const normalized = String(userEmail).trim().toLowerCase();
+  return (event.attendees || []).some((item) => item.email === normalized);
 };
 
 const resolveDefaultEndDate = (type, startDate, endDate) => {
@@ -54,6 +66,7 @@ const resolveEventColor = (requestedColor, calendar, user) => {
 
 const getEvents = async (req, res, next) => {
   try {
+    const userEmail = String(req.user.email || '').trim().toLowerCase();
     const accessibleCalendars = await Calendar.find({
       $or: [
         { owner: req.user._id },
@@ -62,10 +75,6 @@ const getEvents = async (req, res, next) => {
     }).select('_id');
 
     const accessibleIds = accessibleCalendars.map((cal) => String(cal._id));
-    if (accessibleIds.length === 0) {
-      return res.status(200).json({ events: [] });
-    }
-
     const { startDate, endDate, calendarId, calendarIds, type, search, status } = req.query;
     let targetCalendarIds = accessibleIds;
 
@@ -76,44 +85,63 @@ const getEvents = async (req, res, next) => {
       targetCalendarIds = accessibleIds.filter((id) => id === String(calendarId).trim());
     }
 
-    if (targetCalendarIds.length === 0) {
+    const accessConditions = [];
+    if (targetCalendarIds.length > 0) {
+      accessConditions.push({ calendarId: { $in: targetCalendarIds } });
+    }
+    if (!calendarId && !calendarIds && userEmail) {
+      accessConditions.push({
+        attendees: {
+          $elemMatch: {
+            email: userEmail,
+            status: { $ne: 'declined' }
+          }
+        }
+      });
+    }
+
+    if (accessConditions.length === 0) {
       return res.status(200).json({ events: [] });
     }
 
-    const filter = {
-      calendarId: { $in: targetCalendarIds }
-    };
+    const filterParts = [{ $or: accessConditions }];
 
     if (type) {
       const types = String(type).split(',').map((item) => item.trim()).filter(Boolean);
       if (types.length > 0) {
-        filter.type = { $in: types };
+        filterParts.push({ type: { $in: types } });
       }
     }
 
     if (status) {
-      filter.status = status;
+      filterParts.push({ status });
     }
 
     if (startDate || endDate) {
+      const dateCond = {};
       if (endDate) {
-        filter.startDate = { $lte: new Date(endDate) };
+        dateCond.startDate = { $lte: new Date(endDate) };
       }
       if (startDate) {
-        filter.endDate = { $gte: new Date(startDate) };
+        dateCond.endDate = { $gte: new Date(startDate) };
       }
+      filterParts.push(dateCond);
     }
 
     if (search && String(search).trim()) {
       const safePattern = new RegExp(escapeRegex(String(search).trim()), 'i');
-      filter.$or = [
-        { title: safePattern },
-        { description: safePattern },
-        { location: safePattern }
-      ];
+      filterParts.push({
+        $or: [
+          { title: safePattern },
+          { description: safePattern },
+          { location: safePattern }
+        ]
+      });
     }
 
-    const events = await Event.find(filter)
+    const finalFilter = filterParts.length === 1 ? filterParts[0] : { $and: filterParts };
+
+    const events = await Event.find(finalFilter)
       .populate('calendarId', 'name color isDefault')
       .populate('creatorId', 'name email')
       .sort({ startDate: 1 });
@@ -216,8 +244,9 @@ const getEventById = async (req, res, next) => {
       return res.status(404).json({ error: 'Event not found' });
     }
 
-    const role = getUserCalendarRole(event.calendarId, req.user._id);
-    if (!role) {
+    const role = event.calendarId ? getUserCalendarRole(event.calendarId, req.user._id) : null;
+    const isInvited = isUserInvitedToEvent(event, req.user.email);
+    if (!role && !isInvited) {
       return res.status(403).json({ error: 'Access denied to this event' });
     }
 
@@ -283,6 +312,7 @@ const updateEvent = async (req, res, next) => {
     }
     if (startDate !== undefined) {
       event.startDate = new Date(startDate);
+      event.reminderEmailSent = false;
     }
     if (endDate !== undefined) {
       event.endDate = new Date(endDate);
@@ -311,6 +341,7 @@ const updateEvent = async (req, res, next) => {
     }
     if (remindMinutesBefore !== undefined) {
       event.remindMinutesBefore = remindMinutesBefore;
+      event.reminderEmailSent = false;
     }
 
     if (attendees !== undefined) {
@@ -410,6 +441,72 @@ const inviteToEvent = async (req, res, next) => {
   }
 };
 
+const getInvitations = async (req, res, next) => {
+  try {
+    const userEmail = String(req.user.email || '').trim().toLowerCase();
+    const events = await Event.find({ 'attendees.email': userEmail })
+      .populate('calendarId', 'name color isDefault')
+      .populate('creatorId', 'name email')
+      .sort({ startDate: 1 });
+
+    return res.status(200).json({ invitations: events });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const respondToInvitation = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    const userEmail = String(req.user.email || '').trim().toLowerCase();
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const attendee = (event.attendees || []).find((item) => item.email === userEmail);
+    if (!attendee) {
+      return res.status(403).json({ error: 'You are not invited to this event' });
+    }
+
+    attendee.status = status;
+    await event.save();
+
+    const populated = await Event.findById(event._id)
+      .populate('calendarId', 'name color isDefault')
+      .populate('creatorId', 'name email');
+
+    return res.status(200).json({ event: populated });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const sendReminderEmailNow = async (req, res, next) => {
+  try {
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    const calendar = await Calendar.findById(event.calendarId);
+    const role = calendar ? getUserCalendarRole(calendar, req.user._id) : null;
+    const isInvited = isUserInvitedToEvent(event, req.user.email);
+    if (!role && !isInvited) {
+      return res.status(403).json({ error: 'Access denied to this event' });
+    }
+
+    const record = await sendEventReminderEmail({
+      event,
+      recipientEmail: req.user.email
+    });
+
+    return res.status(200).json({ notification: record });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const addEventNote = async (req, res, next) => {
   try {
     const { text } = req.body;
@@ -420,7 +517,8 @@ const addEventNote = async (req, res, next) => {
 
     const calendar = await Calendar.findById(event.calendarId);
     const role = calendar ? getUserCalendarRole(calendar, req.user._id) : null;
-    if (!role) {
+    const isInvited = isUserInvitedToEvent(event, req.user.email);
+    if (!role && !isInvited) {
       return res.status(403).json({ error: 'You do not have access to this event' });
     }
 
@@ -456,6 +554,9 @@ module.exports = {
   updateEvent,
   deleteEvent,
   inviteToEvent,
+  getInvitations,
+  respondToInvitation,
+  sendReminderEmailNow,
   addEventNote,
   getOutboxNotifications,
   resolveDefaultEndDate

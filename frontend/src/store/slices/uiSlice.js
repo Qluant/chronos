@@ -16,6 +16,7 @@ const uiSlice = createSlice({
       isOpen: false,
       mode: 'create',
       initialDate: null,
+      defaultType: 'arrangement',
       event: null
     },
     sidebarOpen: false,
@@ -38,10 +39,18 @@ const uiSlice = createSlice({
       }
     },
     openCreateModal: (state, action) => {
+      const payload = action.payload;
+      const initialDate = typeof payload === 'object' && payload !== null
+        ? payload.date
+        : payload;
+      const defaultType = typeof payload === 'object' && payload !== null && payload.defaultType
+        ? payload.defaultType
+        : 'arrangement';
       state.eventModal = {
         isOpen: true,
         mode: 'create',
-        initialDate: action.payload || new Date().toISOString(),
+        initialDate: initialDate || new Date().toISOString(),
+        defaultType,
         event: null
       };
     },
@@ -50,6 +59,7 @@ const uiSlice = createSlice({
         isOpen: true,
         mode: 'view',
         initialDate: null,
+        defaultType: 'arrangement',
         event: action.payload
       };
     },
@@ -58,6 +68,7 @@ const uiSlice = createSlice({
         isOpen: true,
         mode: 'edit',
         initialDate: null,
+        defaultType: 'arrangement',
         event: action.payload
       };
     },
@@ -66,6 +77,7 @@ const uiSlice = createSlice({
         isOpen: false,
         mode: 'create',
         initialDate: null,
+        defaultType: 'arrangement',
         event: null
       };
     },

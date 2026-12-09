@@ -116,3 +116,81 @@ export const getEventDurationMinutes = (event) => {
   const diff = Math.round((end.getTime() - start.getTime()) / 60000);
   return Math.max(diff, 30);
 };
+
+export const layoutDayTimedEvents = (events, dayDate) => {
+  const dayStartMs = getStartOfDay(dayDate).getTime();
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+
+  const items = (events || [])
+    .map((event) => {
+      const rawStartMs = new Date(event.startDate).getTime();
+      const rawEndMs = new Date(event.endDate || event.startDate).getTime();
+      const clampedStartMs = Math.max(rawStartMs, dayStartMs);
+      const minVisualEndMs = Math.max(rawEndMs, rawStartMs + 30 * 60000);
+      const clampedEndMs = Math.min(minVisualEndMs, dayEndMs);
+
+      let startMin = Math.round((clampedStartMs - dayStartMs) / 60000);
+      let endMin = Math.round((clampedEndMs - dayStartMs) / 60000);
+
+      if (startMin > 1410) {
+        startMin = 1410;
+      }
+      if (endMin - startMin < 30) {
+        endMin = Math.min(startMin + 30, 1440);
+      }
+
+      return {
+        event,
+        startMin,
+        endMin
+      };
+    })
+    .sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
+
+  const positioned = [];
+  let cluster = [];
+  let clusterEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) {
+      return;
+    }
+    const colEndTimes = [];
+    for (const item of cluster) {
+      let colIndex = colEndTimes.findIndex((endTime) => endTime <= item.startMin);
+      if (colIndex === -1) {
+        colIndex = colEndTimes.length;
+        colEndTimes.push(item.endMin);
+      } else {
+        colEndTimes[colIndex] = item.endMin;
+      }
+      item.col = colIndex;
+    }
+    const totalCols = Math.max(colEndTimes.length, 1);
+    for (const item of cluster) {
+      positioned.push({
+        event: item.event,
+        startMin: item.startMin,
+        endMin: item.endMin,
+        col: item.col,
+        totalCols
+      });
+    }
+    cluster = [];
+    clusterEnd = -1;
+  };
+
+  for (const item of items) {
+    if (cluster.length === 0 || item.startMin < clusterEnd) {
+      cluster.push(item);
+      clusterEnd = Math.max(clusterEnd, item.endMin);
+    } else {
+      flushCluster();
+      cluster.push(item);
+      clusterEnd = item.endMin;
+    }
+  }
+  flushCluster();
+
+  return positioned;
+};

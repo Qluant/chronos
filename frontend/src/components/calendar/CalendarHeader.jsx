@@ -70,19 +70,24 @@ function CalendarHeader() {
         ) : null}
       </div>
 
-      <div className="view-switcher" role="tablist" aria-label="Calendar views">
-        {['week', 'month', 'year'].map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            role="tab"
-            aria-selected={viewMode === mode}
-            className={`view-switcher-btn ${viewMode === mode ? 'active' : ''}`}
-            onClick={() => dispatch(setViewMode(mode))}
-          >
-            {mode.charAt(0).toUpperCase() + mode.slice(1)}
-          </button>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span className="badge-subtle" title="Quick create task shortcut">
+          Shift+N: Quick Task
+        </span>
+        <div className="view-switcher" role="tablist" aria-label="Calendar views">
+          {['week', 'month', 'year'].map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              role="tab"
+              aria-selected={viewMode === mode}
+              className={`view-switcher-btn ${viewMode === mode ? 'active' : ''}`}
+              onClick={() => dispatch(setViewMode(mode))}
+            >
+              {mode.charAt(0).toUpperCase() + mode.slice(1)}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
