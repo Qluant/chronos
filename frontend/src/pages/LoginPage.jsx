@@ -66,7 +66,7 @@ function LoginPage() {
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            placeholder="hernan_cortes or you@example.com"
+            placeholder="Enter your email"
             required
           />
           <FormInput

@@ -105,7 +105,7 @@ function RegisterPage() {
             label="Login (Username)"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="hernan_cortes"
+            placeholder="Enter your login"
           />
           <FormInput
             id="register-name"

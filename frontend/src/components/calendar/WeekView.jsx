@@ -91,7 +91,8 @@ function WeekView({ visibleEvents }) {
 
               {layoutItems.map(({ event: evt, startMin, endMin, col, totalCols }) => {
                 const topPx = (startMin / 60) * HOUR_HEIGHT;
-                const heightPx = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+                const heightPx = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 38);
+                const isCompact = heightPx < 38;
                 const leftExpr = `calc(${(col / totalCols) * 100}% + 2px)`;
                 const widthExpr = `calc(${(1 / totalCols) * 100}% - 4px)`;
 
@@ -99,7 +100,7 @@ function WeekView({ visibleEvents }) {
                   <button
                     key={evt._id}
                     type="button"
-                    className={`week-timed-event ${evt.type === 'task' && evt.status === 'completed' ? 'event-chip-completed' : ''}`}
+                    className={`week-timed-event ${isCompact ? 'week-timed-event-compact' : ''} ${evt.type === 'task' && evt.status === 'completed' ? 'event-chip-completed' : ''}`}
                     style={{
                       top: `${topPx}px`,
                       height: `${Math.min(heightPx, 24 * HOUR_HEIGHT - topPx)}px`,
@@ -114,9 +115,11 @@ function WeekView({ visibleEvents }) {
                     title={`${evt.title} (${formatTime(evt.startDate)} - ${formatTime(evt.endDate)})`}
                   >
                     <strong className="event-chip-title">{evt.title}</strong>
-                    <span className="event-chip-title">
-                      {formatTime(evt.startDate)} - {formatTime(evt.endDate)}
-                    </span>
+                    {!isCompact && (
+                      <span className="event-chip-title">
+                        {formatTime(evt.startDate)} - {formatTime(evt.endDate)}
+                      </span>
+                    )}
                   </button>
                 );
               })}
