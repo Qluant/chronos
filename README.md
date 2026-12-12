@@ -25,29 +25,13 @@ It enables users to organize meetings (`arrangement`), alerts (`reminder`), and 
 
 ---
 
-## Architecture Overview
-
-```mermaid
-flowchart LR
-    U[Browser / React + Redux SPA] -->|HTTP /api/*| N[Nginx / Vite Dev Proxy]
-    N --> B[Express 5 REST API]
-    B --> M[(MongoDB 7.0)]
-    B --> H[Nager.Date Holidays API]
-```
-
-- Detailed system design and program algorithm: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- Challenge-Based Learning (CBL) report & defense guide: [docs/CBL_DOCUMENTATION.md](./docs/CBL_DOCUMENTATION.md)
-- Implementation roadmap: [docs/plan.md](./docs/plan.md)
-
----
-
 ## Project Structure
 
 ```
 chronos/
 ├── docker-compose.yml          # Orchestrates mongodb, backend, and frontend containers
 ├── README.md                   # Project documentation and launch guide
-├── docs/                       # Specifications, architecture, and CBL reports
+├── docs/                       # Specifications, architecture, and project reports
 ├── backend/                    # Node.js / Express REST API & unit tests
 │   ├── Dockerfile
 │   ├── .env.example
@@ -91,16 +75,12 @@ chronos/
 
 ### Option 1: One-Command Docker Compose Launch
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Qluant/chronos.git
-   cd chronos
-   ```
-2. Build and start all services (`mongodb`, `backend`, `frontend`):
+
+1. Build and start all services (`mongodb`, `backend`, `frontend`):
    ```bash
    docker compose up --build
    ```
-3. Open the app in your browser:
+2. Open the app in your browser:
    - **Frontend:** `http://localhost:3000`
    - **Backend API Health Check:** `http://localhost:5000/api/health`
 
@@ -147,13 +127,3 @@ npm test
 npm run build
 npm audit
 ```
-
----
-
-## Screenshots
-
-> Add live application screenshots under `docs/screenshots/` after launching the containers (`docker compose up --build`) and link them here prior to final public submission:
-> - Month View & Sidebar Filters (`docs/screenshots/month-view.png`)
-> - Week View with Week Numbers & Duration Blocks (`docs/screenshots/week-view.png`)
-> - Inline Quick Create / Event Notes Modal (`docs/screenshots/event-modal.png`)
-> - Calendar Sharing & Notifications Center (`docs/screenshots/sharing-notifications.png`)
