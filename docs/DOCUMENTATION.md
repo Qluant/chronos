@@ -22,5 +22,19 @@ This document records progress across each project stage, and summarizes technic
   - Added mobile horizontal scroll support for `MonthView`, added `frontend/tests/dateUtils.test.js`, and verified zero lint warnings, zero deprecation warnings, zero code comments, and zero `npm audit` vulnerabilities.
 
 
+---
 
 
+## Screenshots
+
+**Month view**
+
+![Month view](screenshots/month-view.png)
+
+**Create event page**
+
+![Create event](screenshots/create-event.png)
+
+**Year view**
+
+![Year view](screenshots/year-view.jpg)

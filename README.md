@@ -25,6 +25,20 @@ It enables users to organize meetings (`arrangement`), alerts (`reminder`), and 
 
 ---
 
+## Screenshots
+
+**Month view** – calendars, category filters, events and national holidays
+
+![Month view](docs/screenshots/month-view.png)
+
+**Create event page**
+
+![Create event](docs/screenshots/create-event.png)
+
+**Year view**
+
+![Year view](docs/screenshots/year-view.jpg)
+
 ## Project Structure
 
 ```
